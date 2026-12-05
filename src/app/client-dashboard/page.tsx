@@ -8,6 +8,7 @@ import {
   Activity,
   Bell,
   LogOut,
+  ArrowLeft,
   MapPin,
   CheckCircle2,
 } from "lucide-react";
@@ -97,6 +98,7 @@ export default function ClientDashboardPage() {
   const [clientUser, setClientUser] = useState<UserProfile | null>(null);
   const [currentTimestamp, setCurrentTimestamp] = useState<number>(0);
   const [loading, setLoading] = useState(true);
+  const [signingOut, setSigningOut] = useState(false);
 
   const [myVideos, setMyVideos] = useState<VideoRow[]>([]);
   const [adLogs, setAdLogs] = useState<AdLogRow[]>([]);
@@ -242,9 +244,30 @@ export default function ClientDashboardPage() {
     });
   }, [selectedVideoDetailId, adLogs]);
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    router.push("/client-login");
+  // Back & Sign Out Handlers
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      setSigningOut(true);
+      await supabase.auth.signOut();
+      if (typeof window !== "undefined") {
+        localStorage.clear();
+        sessionStorage.clear();
+      }
+      router.push("/client-login");
+    } catch (err) {
+      console.error("Sign out error:", err);
+      router.push("/client-login");
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const handleVideoFileChange = (file: File | null) => {
@@ -332,7 +355,7 @@ export default function ClientDashboardPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row">
-      {/* Left Sidebar (Only 2 Menus for Client) */}
+      {/* Left Sidebar (2 Menus + Back & Sign Out) */}
       <aside className="w-full md:w-64 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 p-4 flex flex-col justify-between">
         <div className="space-y-3">
           <div className="px-2 py-2 border-b border-slate-800">
@@ -347,6 +370,7 @@ export default function ClientDashboardPage() {
 
           <nav className="space-y-1">
             <button
+              type="button"
               onClick={() => setActiveMenu("add-video")}
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
                 activeMenu === "add-video"
@@ -359,6 +383,7 @@ export default function ClientDashboardPage() {
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveMenu("monitoring")}
               className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
                 activeMenu === "monitoring"
@@ -372,16 +397,58 @@ export default function ClientDashboardPage() {
           </nav>
         </div>
 
-        <button
-          onClick={handleLogout}
-          className="mt-6 w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-rose-900/60 text-slate-200 py-2 rounded-lg text-xs"
-        >
-          <LogOut className="w-4 h-4" /> Logout
-        </button>
+        {/* Sidebar Bottom Controls: Back & Sign Out */}
+        <div className="mt-6 pt-3 border-t border-slate-800 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-lg text-xs font-semibold transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="w-full flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white py-2 rounded-lg text-xs font-semibold transition"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>{signingOut ? "Signing Out..." : "Sign Out"}</span>
+          </button>
+        </div>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 p-5 space-y-6 overflow-y-auto">
+        {/* Top Action Bar with Back & Sign Out */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back</span>
+            </button>
+            <span className="text-sm font-semibold text-amber-400">
+              {activeMenu === "add-video" ? "1. Add Video / Geo-Fence" : "2. Monitoring"}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-semibold transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>{signingOut ? "Signing Out..." : "Sign Out"}</span>
+          </button>
+        </div>
+
         {loading && (
           <div className="text-sm text-amber-300">Loading Client Portal...</div>
         )}
@@ -732,6 +799,7 @@ export default function ClientDashboardPage() {
                         </p>
                       </div>
                       <button
+                        type="button"
                         onClick={() => setSelectedVideoDetailId(null)}
                         className="text-slate-400 hover:text-white"
                       >

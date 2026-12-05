@@ -54,6 +54,14 @@ export default function FranchiseSignupPage() {
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
 
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/franchise-login");
+    }
+  };
+
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
@@ -134,10 +142,10 @@ export default function FranchiseSignupPage() {
         <div className="flex items-center justify-between">
           <button
             type="button"
-            onClick={() => router.push("/franchise-login")}
-            className="flex items-center gap-1.5 text-xs text-slate-400 hover:text-amber-400"
+            onClick={handleBack}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-medium text-slate-200 hover:text-amber-400 transition"
           >
-            <ArrowLeft className="w-4 h-4" /> Back to Franchise Login
+            <ArrowLeft className="w-4 h-4" /> Back
           </button>
           <span className="text-xs font-mono text-amber-400">ADONGO.STORE</span>
         </div>

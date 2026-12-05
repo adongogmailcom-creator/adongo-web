@@ -10,6 +10,7 @@ import {
   Megaphone,
   Activity,
   LogOut,
+  ArrowLeft,
   PlusCircle,
   MapPin,
   RefreshCw,
@@ -130,6 +131,7 @@ export default function FranchiseDashboardPage() {
   const [franchiseUser, setFranchiseUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshingDevice, setRefreshingDevice] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   const [rickshaws, setRickshaws] = useState<RickshawRow[]>([]);
   const [groups, setGroups] = useState<GroupRow[]>([]);
@@ -311,9 +313,30 @@ export default function FranchiseDashboardPage() {
     setRefreshingDevice(false);
   };
 
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    router.push("/franchise-login");
+  // Back & Sign Out Handlers
+  const handleBack = () => {
+    if (typeof window !== "undefined" && window.history.length > 1) {
+      router.back();
+    } else {
+      router.push("/");
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      setSigningOut(true);
+      await supabase.auth.signOut();
+      if (typeof window !== "undefined") {
+        localStorage.clear();
+        sessionStorage.clear();
+      }
+      router.push("/franchise-login");
+    } catch (err) {
+      console.error("Sign out error:", err);
+      router.push("/franchise-login");
+    } finally {
+      setSigningOut(false);
+    }
   };
 
   const handleRequestLimit = async (type: "device" | "area") => {
@@ -504,6 +527,7 @@ export default function FranchiseDashboardPage() {
             {menuItems.map((item) => (
               <button
                 key={item.key}
+                type="button"
                 onClick={() => setActiveMenu(item.key)}
                 className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition ${
                   activeMenu === item.key
@@ -518,16 +542,58 @@ export default function FranchiseDashboardPage() {
           </nav>
         </div>
 
-        <button
-          onClick={handleLogout}
-          className="mt-6 w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-rose-900/60 text-slate-200 py-2 rounded-lg text-xs"
-        >
-          <LogOut className="w-4 h-4" /> Logout
-        </button>
+        {/* Sidebar Bottom Controls: Back & Sign Out */}
+        <div className="mt-6 pt-3 border-t border-slate-800 flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={handleBack}
+            className="w-full flex items-center justify-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-lg text-xs font-semibold transition"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Back</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="w-full flex items-center justify-center gap-2 bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white py-2 rounded-lg text-xs font-semibold transition"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>{signingOut ? "Signing Out..." : "Sign Out"}</span>
+          </button>
+        </div>
       </aside>
 
       {/* Main Content */}
       <main className="flex-1 p-5 space-y-6 overflow-y-auto">
+        {/* Top Action Bar with Back & Sign Out */}
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Back</span>
+            </button>
+            <span className="text-sm font-semibold text-amber-400">
+              {menuItems.find((m) => m.key === activeMenu)?.label}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 disabled:opacity-60 text-white text-xs font-semibold transition"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            <span>{signingOut ? "Signing Out..." : "Sign Out"}</span>
+          </button>
+        </div>
+
         {loading && (
           <div className="text-sm text-amber-300">Loading Franchise Data...</div>
         )}
