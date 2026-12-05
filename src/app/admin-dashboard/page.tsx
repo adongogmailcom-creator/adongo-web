@@ -47,12 +47,12 @@ interface RickshawRow {
   vehicle_number: string | null;
   city: string | null;
   driver_name: string | null;
-  driver_phone_number: string | null;
+  driver_phone: string | null;
   franchise_id: string | null;
   is_online: boolean | null;
-  battery_percentage: number | null;
+  battery_percent: number | null;
   wifi_on: boolean | null;
-  battery_on: boolean | null;
+  bluetooth_on: boolean | null;
   kiosk_pin: string | null;
   latitude: number | null;
   longitude: number | null;
@@ -80,13 +80,13 @@ interface VideoRow {
   shop_name: string | null;
   shop_category: string | null;
   email: string | null;
-  phone_number: string | null;
+  phone: string | null;
   city: string | null;
   video_url: string | null;
-  duration: number | null;
+  duration_sec: number | null;
   package_days: number | null;
   target_devices_count?: number | null;
-  is_geo_reference: boolean | null;
+  is_geofence: boolean | null;
   trigger_lat: number | null;
   trigger_lng: number | null;
   trigger_radius_m: number | null;
@@ -195,7 +195,7 @@ export default function AdminDashboardPage() {
     city: "",
     vehicle_number: "",
     driver_name: "",
-    driver_phone_number: "",
+    driver_phone: "",
     device_id: "",
     latitude: "23.1765",
     longitude: "75.7885",
@@ -219,10 +219,10 @@ export default function AdminDashboardPage() {
     shop_owner_name: "",
     shop_category: "",
     email: "",
-    phone_number: "",
+    phone: "",
     target_devices_count: "10",
     package_days: "7",
-    is_geo_reference: true,
+    is_geofence: true,
     trigger_lat: "23.1765",
     trigger_lng: "75.7885",
     trigger_radius_m: "500",
@@ -257,7 +257,6 @@ export default function AdminDashboardPage() {
     [rickshaws, selectedDeviceId]
   );
 
-  // Back & Sign Out Handlers
   const handleBack = () => {
     if (typeof window !== "undefined") {
       if (window.history.length > 1) {
@@ -304,8 +303,8 @@ export default function AdminDashboardPage() {
       supabase.from("group_devices").select("*"),
       supabase.from("videos").select("*"),
       supabase.from("campaigns").select("*"),
-      supabase.from("approval_requests").select("*"),
-      supabase.from("users").select("*"),
+      supabase.from("approval_requests").select("*").order("created_at", { ascending: false }),
+      supabase.from("users").select("*").order("created_at", { ascending: false }),
       supabase.from("ad_logs").select("*"),
     ]);
 
@@ -328,7 +327,6 @@ export default function AdminDashboardPage() {
     setEndDate(todayStr);
     fetchAllData();
 
-    // Auto-refresh every 2 minutes (120,000 ms) so live map & device coordinates stay updated
     const autoSyncTimer = setInterval(() => {
       fetchAllData();
     }, 120000);
@@ -336,7 +334,6 @@ export default function AdminDashboardPage() {
     return () => clearInterval(autoSyncTimer);
   }, []);
 
-  // Resolve road name whenever selectedDevice coordinates change
   useEffect(() => {
     if (!selectedDevice) return;
     const lat = selectedDevice.latitude ?? 23.1765;
@@ -344,7 +341,6 @@ export default function AdminDashboardPage() {
     fetchRoadName(lat, lng).then((name) => setSelectedDeviceRoadName(name));
   }, [selectedDevice?.id, selectedDevice?.latitude, selectedDevice?.longitude]);
 
-  // Resolve road names for logs when a client video is selected in Monitoring
   useEffect(() => {
     if (!selectedClientDetailId) return;
     const logsForVid = adLogs.filter((l) => l.video_id === selectedClientDetailId);
@@ -399,7 +395,7 @@ export default function AdminDashboardPage() {
       city: deviceCityFilter !== "ALL" ? deviceCityFilter : "",
       vehicle_number: "",
       driver_name: "",
-      driver_phone_number: "",
+      driver_phone: "",
       device_id: `DEV-${seq}`,
       latitude: "23.1765",
       longitude: "75.7885",
@@ -414,11 +410,11 @@ export default function AdminDashboardPage() {
       city: newDevice.city.trim(),
       vehicle_number: newDevice.vehicle_number.trim(),
       driver_name: newDevice.driver_name.trim(),
-      driver_phone_number: newDevice.driver_phone_number.trim(),
+      driver_phone: newDevice.driver_phone.trim(),
       is_online: true,
-      battery_percentage: 100,
+      battery_percent: 100,
       wifi_on: true,
-      battery_on: true,
+      bluetooth_on: false,
       kiosk_pin: "1234",
       latitude: Number(newDevice.latitude) || null,
       longitude: Number(newDevice.longitude) || null,
@@ -460,7 +456,7 @@ export default function AdminDashboardPage() {
       .from("groups")
       .insert({
         name: newGroupName.trim(),
-        city: newGroupCity.trim() || (groupCityFilter !== "ALL" ? groupCityFilter : null),
+        city: newGroupCity.trim() || (groupCityFilter !== "ALL" ? groupCityFilter : "All"),
       })
       .select()
       .single();
@@ -512,7 +508,7 @@ export default function AdminDashboardPage() {
 
   const handleSaveVideo = async (e: React.FormEvent) => {
     e.preventDefault();
-    let uploadedUrl = videoFile ? `uploads/${videoFile.name}` : null;
+    let uploadedUrl = videoFile ? `uploads/${videoFile.name}` : "uploads/default.mp4";
 
     if (videoFile) {
       const filePath = `${Date.now()}-${videoFile.name.replace(/\s+/g, "_")}`;
@@ -530,20 +526,20 @@ export default function AdminDashboardPage() {
 
     const { error } = await supabase.from("videos").insert({
       video_code: generatedVideoCode,
-      client_id: generatedClientId,
       shop_owner_name: videoForm.shop_owner_name.trim(),
       shop_name: videoForm.shop_name.trim(),
       shop_category: videoForm.shop_category.trim(),
       email: videoForm.email.trim(),
-      phone_number: videoForm.phone_number.trim(),
+      phone: videoForm.phone.trim(),
       city: videoForm.city.trim(),
       video_url: uploadedUrl,
+      duration_sec: 30,
       package_days: pkgDays,
-      is_geo_reference: videoForm.is_geo_reference,
+      is_geofence: videoForm.is_geofence,
       trigger_lat: Number(videoForm.trigger_lat) || null,
       trigger_lng: Number(videoForm.trigger_lng) || null,
       trigger_radius_m: Number(videoForm.trigger_radius_m) || 500,
-      status: "active",
+      status: "pending",
       expiry_date: expiryDate,
     });
 
@@ -555,10 +551,10 @@ export default function AdminDashboardPage() {
         shop_owner_name: "",
         shop_category: "",
         email: "",
-        phone_number: "",
+        phone: "",
         target_devices_count: "10",
         package_days: "7",
-        is_geo_reference: true,
+        is_geofence: true,
         trigger_lat: "23.1765",
         trigger_lng: "75.7885",
         trigger_radius_m: "500",
@@ -568,7 +564,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleToggleVideoBlock = async (video: VideoRow) => {
-    const nextStatus = video.status === "blocked" ? "active" : "blocked";
+    const nextStatus = video.status === "expired" ? "approved" : "expired";
     await supabase.from("videos").update({ status: nextStatus }).eq("id", video.id);
     await fetchAllData();
   };
@@ -584,8 +580,8 @@ export default function AdminDashboardPage() {
 
     const rowsToInsert = selectedVideoIdsForCampaign.map((vidId) => ({
       video_id: vidId,
-      target_type: campaignTargetType,
-      target_id: campaignTargetType === "all_india" ? null : campaignTargetId || null,
+      target_type: campaignTargetType === "all_india" ? "group" : campaignTargetType,
+      target_id: campaignTargetId || vidId,
       is_published: publish,
     }));
 
@@ -593,10 +589,10 @@ export default function AdminDashboardPage() {
     await fetchAllData();
   };
 
-  // Menu 5 Handlers
+  // Menu 5 Handlers (Aligned with DB check constraints: 'pending' | 'approved' | 'rejected' and 'pending' | 'approved' | 'blocked')
   const handleApprovalDecision = async (
     approval: ApprovalRow,
-    decision: "approved" | "disapproved"
+    decision: "approved" | "rejected"
   ) => {
     await supabase
       .from("approval_requests")
@@ -605,17 +601,28 @@ export default function AdminDashboardPage() {
 
     if (approval.user_id) {
       const reqType = (approval.request_type || "").toLowerCase();
+      const targetUser = users.find((u) => u.id === approval.user_id);
+
       if (reqType.includes("franchise") || reqType.includes("client")) {
+        const reqVal = approval.requested_value || "";
+        const devMatch = reqVal.match(/(\d+)\s*Devices?/i);
+        const areaMatch = reqVal.match(/(\d+)\s*km/i);
+
         await supabase
           .from("users")
           .update({
-            status: decision === "approved" ? "approved" : "disapproved",
+            status: decision === "approved" ? "approved" : "blocked",
             kyc_verified: decision === "approved",
+            ...(decision === "approved" && devMatch
+              ? { max_devices: Number(devMatch[1]) || targetUser?.max_devices || 0 }
+              : {}),
+            ...(decision === "approved" && areaMatch
+              ? { area_radius_km: Number(areaMatch[1]) || targetUser?.area_radius_km || 0 }
+              : {}),
           })
           .eq("id", approval.user_id);
       } else if (reqType.includes("device")) {
         const added = Number(approval.requested_value) || 0;
-        const targetUser = users.find((u) => u.id === approval.user_id);
         if (decision === "approved" && targetUser) {
           await supabase
             .from("users")
@@ -624,7 +631,6 @@ export default function AdminDashboardPage() {
         }
       } else if (reqType.includes("area")) {
         const addedKm = Number(approval.requested_value) || 0;
-        const targetUser = users.find((u) => u.id === approval.user_id);
         if (decision === "approved" && targetUser) {
           await supabase
             .from("users")
@@ -666,8 +672,13 @@ export default function AdminDashboardPage() {
     );
   }, [videos, campaignCityFilter]);
 
+  // Only approved franchises appear in Franchise List
   const franchiseUsers = useMemo(() => {
-    const list = users.filter((u) => (u.role || "").toLowerCase() === "franchise");
+    const list = users.filter(
+      (u) =>
+        (u.role || "").toLowerCase() === "franchise" &&
+        (u.status || "").toLowerCase() === "approved"
+    );
     if (franchiseCityFilter === "ALL") return list;
     return list.filter(
       (u) => (u.city || "").toLowerCase() === franchiseCityFilter.toLowerCase()
@@ -682,11 +693,17 @@ export default function AdminDashboardPage() {
     );
   }, [videos, clientCityFilter]);
 
+  // Pending approval requests by tab
   const filteredApprovals = useMemo(() => {
     return approvals.filter((a) => {
+      if ((a.status || "pending").toLowerCase() !== "pending") return false;
       const t = (a.request_type || "").toLowerCase();
-      if (approvalTab === "franchise") return t.includes("franchise") || t.includes("signup_franchise");
-      if (approvalTab === "client") return t.includes("client") || t.includes("signup_client");
+      if (approvalTab === "franchise") {
+        return t.includes("franchise") || t.includes("signup_franchise");
+      }
+      if (approvalTab === "client") {
+        return t.includes("client") || t.includes("signup_client");
+      }
       if (approvalTab === "device") return t.includes("device");
       if (approvalTab === "area") return t.includes("area");
       return true;
@@ -731,7 +748,7 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col md:flex-row">
-      {/* Left Sidebar (8 Menus + Back & Sign Out) */}
+      {/* Left Sidebar */}
       <aside className="w-full md:w-64 bg-slate-900 border-b md:border-b-0 md:border-r border-slate-800 p-4 flex flex-col justify-between space-y-4">
         <div className="space-y-2">
           <div className="px-2 py-2 border-b border-slate-800">
@@ -758,7 +775,6 @@ export default function AdminDashboardPage() {
           </nav>
         </div>
 
-        {/* Sidebar Bottom Controls: Back & Sign Out */}
         <div className="pt-3 border-t border-slate-800 flex flex-col gap-2">
           <button
             type="button"
@@ -782,7 +798,6 @@ export default function AdminDashboardPage() {
 
       {/* Main Content Area */}
       <main className="flex-1 p-5 space-y-6 overflow-y-auto">
-        {/* Top Action Bar with Back & Sign Out */}
         <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5">
           <div className="flex items-center gap-2.5">
             <button
@@ -809,9 +824,7 @@ export default function AdminDashboardPage() {
           </button>
         </div>
 
-        {loading && (
-          <div className="text-sm text-amber-300">Loading Supabase data...</div>
-        )}
+        {loading && <div className="text-sm text-amber-300">Loading Supabase data...</div>}
 
         {/* MENU 1: DEVICE CONFIGURE */}
         {activeMenu === "device-configure" && (
@@ -842,7 +855,6 @@ export default function AdminDashboardPage() {
               </button>
             </div>
 
-            {/* Devices Table */}
             <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="bg-slate-800/70 text-slate-300 text-xs uppercase">
@@ -883,7 +895,7 @@ export default function AdminDashboardPage() {
                         {r.latitude ?? "-"}, {r.longitude ?? "-"}
                       </td>
                       <td className="p-3">{r.driver_name || "-"}</td>
-                      <td className="p-3">{r.driver_phone_number || "-"}</td>
+                      <td className="p-3">{r.driver_phone || "-"}</td>
                       <td
                         className="p-3"
                         onClick={(e) => {
@@ -891,10 +903,7 @@ export default function AdminDashboardPage() {
                           handleDeleteDevice(r.id);
                         }}
                       >
-                        <button
-                          title="Delete Device"
-                          className="text-rose-400 hover:text-rose-300"
-                        >
+                        <button title="Delete Device" className="text-rose-400 hover:text-rose-300">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </td>
@@ -904,7 +913,6 @@ export default function AdminDashboardPage() {
               </table>
             </div>
 
-            {/* Selected Device Detail: Left Health/Kiosk PIN + Right Moving Live Map & Refresh */}
             {selectedDevice && (() => {
               const lat = selectedDevice.latitude ?? 23.1765;
               const lng = selectedDevice.longitude ?? 75.7885;
@@ -939,12 +947,13 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs bg-slate-950 p-3 rounded-lg border border-slate-800">
-                      <div>Battery: {selectedDevice.battery_percentage ?? 0}%</div>
-                      <div>Charging: {selectedDevice.battery_on ? "Yes" : "No"}</div>
+                      <div>Battery: {selectedDevice.battery_percent ?? 0}%</div>
+                      <div>Bluetooth: {selectedDevice.bluetooth_on ? "ON" : "OFF"}</div>
                       <div>Wi-Fi: {selectedDevice.wifi_on ? "ON" : "OFF"}</div>
                       <div>Vehicle: {selectedDevice.vehicle_number || "-"}</div>
                       <div className="col-span-2 text-emerald-300">
-                        Road / Area: {selectedDeviceRoadName || `${lat.toFixed(4)}, ${lng.toFixed(4)}`}
+                        Road / Area:{" "}
+                        {selectedDeviceRoadName || `${lat.toFixed(4)}, ${lng.toFixed(4)}`}
                       </div>
                       <div className="col-span-2">
                         Last Active (2-min Auto Sync):{" "}
@@ -1054,10 +1063,7 @@ export default function AdminDashboardPage() {
                   .map((r) => {
                     const checked = selectedDeviceIdsForGroup.includes(r.id);
                     return (
-                      <label
-                        key={r.id}
-                        className="flex items-center gap-2 text-xs cursor-pointer"
-                      >
+                      <label key={r.id} className="flex items-center gap-2 text-xs cursor-pointer">
                         <input
                           type="checkbox"
                           checked={checked}
@@ -1087,7 +1093,6 @@ export default function AdminDashboardPage() {
               </button>
             </form>
 
-            {/* Groups List */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {filteredGroups.map((g) => {
                 const members = groupDevices.filter((gd) => gd.group_id === g.id);
@@ -1117,7 +1122,6 @@ export default function AdminDashboardPage() {
               })}
             </div>
 
-            {/* Selected Group Detail */}
             {selectedGroup && (() => {
               const linkedIds = groupDevices
                 .filter((gd) => gd.group_id === selectedGroup.id)
@@ -1168,10 +1172,7 @@ export default function AdminDashboardPage() {
 
                   <div className="divide-y divide-slate-800 text-sm">
                     {linkedDevices.map((d) => (
-                      <div
-                        key={d.id}
-                        className="py-2 flex items-center justify-between"
-                      >
+                      <div key={d.id} className="py-2 flex items-center justify-between">
                         <div>
                           <span
                             onClick={() => {
@@ -1214,12 +1215,10 @@ export default function AdminDashboardPage() {
               className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold text-amber-400">
-                  Upload Video & Configure Geo-Fence
-                </h3>
+                <h3 className="font-semibold text-amber-400">Upload Video & Configure Geo-Fence</h3>
                 <div className="text-xs font-mono bg-slate-950 border border-slate-700 px-3 py-1 rounded-lg">
-                  Video ID: <span className="text-amber-300">{generatedVideoCode}</span> |
-                  Client ID: <span className="text-emerald-300">{generatedClientId}</span>
+                  Video ID: <span className="text-amber-300">{generatedVideoCode}</span> | Client
+                  ID: <span className="text-emerald-300">{generatedClientId}</span>
                 </div>
               </div>
 
@@ -1242,9 +1241,7 @@ export default function AdminDashboardPage() {
                   type="text"
                   required
                   value={videoForm.shop_name}
-                  onChange={(e) =>
-                    setVideoForm({ ...videoForm, shop_name: e.target.value })
-                  }
+                  onChange={(e) => setVideoForm({ ...videoForm, shop_name: e.target.value })}
                   placeholder="Shop Name"
                   className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
                 />
@@ -1252,23 +1249,20 @@ export default function AdminDashboardPage() {
                   type="text"
                   required
                   value={videoForm.shop_owner_name}
-                  onChange={(e) =>
-                    setVideoForm({ ...videoForm, shop_owner_name: e.target.value })
-                  }
+                  onChange={(e) => setVideoForm({ ...videoForm, shop_owner_name: e.target.value })}
                   placeholder="Shop Owner Name"
                   className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
                 />
                 <input
                   type="text"
                   value={videoForm.shop_category}
-                  onChange={(e) =>
-                    setVideoForm({ ...videoForm, shop_category: e.target.value })
-                  }
+                  onChange={(e) => setVideoForm({ ...videoForm, shop_category: e.target.value })}
                   placeholder="Shop Details / Category"
                   className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
                 />
                 <input
                   type="email"
+                  required
                   value={videoForm.email}
                   onChange={(e) => setVideoForm({ ...videoForm, email: e.target.value })}
                   placeholder="Client Email ID"
@@ -1276,10 +1270,9 @@ export default function AdminDashboardPage() {
                 />
                 <input
                   type="text"
-                  value={videoForm.phone_number}
-                  onChange={(e) =>
-                    setVideoForm({ ...videoForm, phone_number: e.target.value })
-                  }
+                  required
+                  value={videoForm.phone}
+                  onChange={(e) => setVideoForm({ ...videoForm, phone: e.target.value })}
                   placeholder="Contact Number"
                   className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
                 />
@@ -1295,9 +1288,7 @@ export default function AdminDashboardPage() {
                 />
                 <select
                   value={videoForm.package_days}
-                  onChange={(e) =>
-                    setVideoForm({ ...videoForm, package_days: e.target.value })
-                  }
+                  onChange={(e) => setVideoForm({ ...videoForm, package_days: e.target.value })}
                   className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
                 >
                   {PACKAGE_DAYS_OPTIONS.map((d) => (
@@ -1308,18 +1299,14 @@ export default function AdminDashboardPage() {
                 </select>
               </div>
 
-              {/* Geo-Fence Controls */}
               <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="flex items-center gap-2 text-xs font-medium">
                     <input
                       type="checkbox"
-                      checked={videoForm.is_geo_reference}
+                      checked={videoForm.is_geofence}
                       onChange={(e) =>
-                        setVideoForm({
-                          ...videoForm,
-                          is_geo_reference: e.target.checked,
-                        })
+                        setVideoForm({ ...videoForm, is_geofence: e.target.checked })
                       }
                     />
                     Enable Geo-Fence Trigger (Plays in AddonGo Player only inside radius)
@@ -1337,18 +1324,14 @@ export default function AdminDashboardPage() {
                   <input
                     type="text"
                     value={videoForm.trigger_lat}
-                    onChange={(e) =>
-                      setVideoForm({ ...videoForm, trigger_lat: e.target.value })
-                    }
+                    onChange={(e) => setVideoForm({ ...videoForm, trigger_lat: e.target.value })}
                     placeholder="Latitude"
                     className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"
                   />
                   <input
                     type="text"
                     value={videoForm.trigger_lng}
-                    onChange={(e) =>
-                      setVideoForm({ ...videoForm, trigger_lng: e.target.value })
-                    }
+                    onChange={(e) => setVideoForm({ ...videoForm, trigger_lng: e.target.value })}
                     placeholder="Longitude"
                     className="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-sm"
                   />
@@ -1392,7 +1375,6 @@ export default function AdminDashboardPage() {
               </button>
             </form>
 
-            {/* Videos List */}
             <div className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-amber-400">Uploaded Videos</h3>
@@ -1427,7 +1409,9 @@ export default function AdminDashboardPage() {
                     {filteredVideos.map((v) => (
                       <tr key={v.id}>
                         <td className="p-3 font-mono text-amber-300">{v.video_code || "-"}</td>
-                        <td className="p-3 font-mono text-emerald-300">{v.client_id || "-"}</td>
+                        <td className="p-3 font-mono text-emerald-300">
+                          {v.client_id || v.id.slice(0, 8)}
+                        </td>
                         <td className="p-3">
                           <div className="font-medium">{v.shop_name || "-"}</div>
                           <div className="text-xs text-slate-400">{v.shop_category || "-"}</div>
@@ -1440,13 +1424,13 @@ export default function AdminDashboardPage() {
                           <button
                             onClick={() => handleToggleVideoBlock(v)}
                             className={`flex items-center gap-1 text-xs px-2.5 py-1 rounded ${
-                              v.status === "blocked"
+                              v.status === "expired"
                                 ? "bg-emerald-900/60 text-emerald-200"
                                 : "bg-amber-900/60 text-amber-200"
                             }`}
                           >
                             <Ban className="w-3.5 h-3.5" />
-                            {v.status === "blocked" ? "Unblock" : "Block"}
+                            {v.status === "expired" ? "Unblock" : "Block"}
                           </button>
                         </td>
                         <td className="p-3">
@@ -1486,9 +1470,7 @@ export default function AdminDashboardPage() {
             </div>
 
             <div className="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-2 max-h-56 overflow-y-auto">
-              <p className="text-xs text-slate-400 font-medium">
-                Select Client ID + Video:
-              </p>
+              <p className="text-xs text-slate-400 font-medium">Select Client ID + Video:</p>
               {filteredCampaignVideos.map((v) => {
                 const checked = selectedVideoIdsForCampaign.includes(v.id);
                 return (
@@ -1510,7 +1492,9 @@ export default function AdminDashboardPage() {
                           }
                         }}
                       />
-                      <span className="font-mono text-emerald-300">{v.client_id || "CLT"}</span>
+                      <span className="font-mono text-emerald-300">
+                        {v.client_id || v.id.slice(0, 8)}
+                      </span>
                       <span>•</span>
                       <span className="font-mono text-amber-300">{v.video_code || "VID"}</span>
                       <span className="text-slate-300">({v.shop_name || "Shop"})</span>
@@ -1536,21 +1520,6 @@ export default function AdminDashboardPage() {
                 <option value="group">Specific Group</option>
                 <option value="device">Specific Device</option>
               </select>
-
-              {campaignTargetType === "city" && (
-                <select
-                  value={campaignTargetId}
-                  onChange={(e) => setCampaignTargetId(e.target.value)}
-                  className="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
-                >
-                  <option value="">Select City</option>
-                  {allCities.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              )}
 
               {campaignTargetType === "group" && (
                 <select
@@ -1604,7 +1573,7 @@ export default function AdminDashboardPage() {
           </section>
         )}
 
-        {/* MENU 5: APPROVALS (4 PARTS) */}
+        {/* MENU 5: APPROVALS */}
         {activeMenu === "approvals" && (
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 p-3 rounded-xl border border-slate-800">
@@ -1688,9 +1657,7 @@ export default function AdminDashboardPage() {
                         <td className="p-3 text-xs font-mono text-amber-300">
                           {app.requested_value || "-"}
                         </td>
-                        <td className="p-3 text-xs capitalize">
-                          {app.status || "pending"}
-                        </td>
+                        <td className="p-3 text-xs capitalize">{app.status || "pending"}</td>
                         <td className="p-3 flex items-center gap-2">
                           <button
                             onClick={() => handleApprovalDecision(app, "approved")}
@@ -1699,26 +1666,33 @@ export default function AdminDashboardPage() {
                             <CheckCircle className="w-3.5 h-3.5" /> Approve
                           </button>
                           <button
-                            onClick={() => handleApprovalDecision(app, "disapproved")}
+                            onClick={() => handleApprovalDecision(app, "rejected")}
                             className="flex items-center gap-1 bg-rose-700 hover:bg-rose-600 text-white text-xs px-2.5 py-1 rounded"
                           >
-                            <XCircle className="w-3.5 h-3.5" /> Disapprove
+                            <XCircle className="w-3.5 h-3.5" /> Reject
                           </button>
                         </td>
                       </tr>
                     );
                   })}
+                  {filteredApprovals.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="p-4 text-center text-xs text-slate-400">
+                        No pending requests in this category.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
           </section>
         )}
 
-        {/* MENU 6: FRANCHISE LIST */}
+        {/* MENU 6: FRANCHISE LIST (Approved Franchises Only) */}
         {activeMenu === "franchise-list" && (
           <section className="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-semibold text-amber-400">Franchise List</h3>
+              <h3 className="font-semibold text-amber-400">Franchise List (Approved)</h3>
               <select
                 value={franchiseCityFilter}
                 onChange={(e) => setFranchiseCityFilter(e.target.value)}
@@ -1764,6 +1738,13 @@ export default function AdminDashboardPage() {
                       </tr>
                     );
                   })}
+                  {franchiseUsers.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-4 text-center text-xs text-slate-400">
+                        No approved franchises yet.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -1803,10 +1784,12 @@ export default function AdminDashboardPage() {
                 <tbody className="divide-y divide-slate-800">
                   {clientListRows.map((c) => (
                     <tr key={c.id}>
-                      <td className="p-3 font-mono text-emerald-300">{c.client_id || "-"}</td>
+                      <td className="p-3 font-mono text-emerald-300">
+                        {c.client_id || c.id.slice(0, 8)}
+                      </td>
                       <td className="p-3 font-mono text-amber-300">{c.video_code || "-"}</td>
                       <td className="p-3">{c.shop_owner_name || c.shop_name || "-"}</td>
-                      <td className="p-3">{c.phone_number || "-"}</td>
+                      <td className="p-3">{c.phone || "-"}</td>
                       <td className="p-3">{c.target_devices_count ?? "-"}</td>
                     </tr>
                   ))}
@@ -1816,7 +1799,7 @@ export default function AdminDashboardPage() {
           </section>
         )}
 
-        {/* MENU 8: MONITORING (1 Day + Custom Date + Road List + Map View) */}
+        {/* MENU 8: MONITORING */}
         {activeMenu === "monitoring" && (
           <section className="space-y-4">
             {expiringSoonVideos.length > 0 && (
@@ -1905,7 +1888,7 @@ export default function AdminDashboardPage() {
                             className="hover:bg-slate-800/50 cursor-pointer"
                           >
                             <td className="p-3 font-mono text-emerald-300 underline">
-                              {v.client_id || "-"}
+                              {v.client_id || v.id.slice(0, 8)}
                             </td>
                             <td className="p-3 font-mono text-amber-300">{v.video_code || "-"}</td>
                             <td className="p-3">{v.shop_name || "-"}</td>
@@ -1919,7 +1902,6 @@ export default function AdminDashboardPage() {
                 </table>
               </div>
 
-              {/* Client Detail Breakdown: Road/Location List + Map View */}
               {selectedClientDetailId && (() => {
                 const vid = videos.find((x) => x.id === selectedClientDetailId);
                 const logsForVid = filteredLogs.filter((l) => l.video_id === selectedClientDetailId);
@@ -1928,8 +1910,8 @@ export default function AdminDashboardPage() {
                 );
                 const activeDevicesList = rickshaws.filter((r) => activeScreenIds.has(r.id));
 
-                // Group plays by road/area label
-                const locationCounts: Record<string, { count: number; lat: number; lng: number }> = {};
+                const locationCounts: Record<string, { count: number; lat: number; lng: number }> =
+                  {};
                 logsForVid.forEach((lg) => {
                   const key =
                     roadNamesMap[lg.id] ||
@@ -1973,7 +1955,6 @@ export default function AdminDashboardPage() {
                     </div>
 
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                      {/* Left: Road / Area Play List */}
                       <div className="bg-slate-900 border border-slate-800 rounded-lg p-3 space-y-2 max-h-60 overflow-y-auto">
                         <div className="font-semibold text-slate-200">
                           Locations & Roads Where Ad Played:
@@ -2000,7 +1981,6 @@ export default function AdminDashboardPage() {
                         )}
                       </div>
 
-                      {/* Right: Map Showing Screens & Play Points */}
                       <div className="space-y-2">
                         <div className="h-52 bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
                           <iframe
@@ -2085,9 +2065,7 @@ export default function AdminDashboardPage() {
               type="text"
               required
               value={newDevice.vehicle_number}
-              onChange={(e) =>
-                setNewDevice({ ...newDevice, vehicle_number: e.target.value })
-              }
+              onChange={(e) => setNewDevice({ ...newDevice, vehicle_number: e.target.value })}
               placeholder="Vehicle Number"
               className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
             />
@@ -2102,10 +2080,8 @@ export default function AdminDashboardPage() {
             <input
               type="text"
               required
-              value={newDevice.driver_phone_number}
-              onChange={(e) =>
-                setNewDevice({ ...newDevice, driver_phone_number: e.target.value })
-              }
+              value={newDevice.driver_phone}
+              onChange={(e) => setNewDevice({ ...newDevice, driver_phone: e.target.value })}
               placeholder="Contact Number"
               className="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm"
             />

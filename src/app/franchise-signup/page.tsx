@@ -75,6 +75,9 @@ export default function FranchiseSignupPage() {
     setLoading(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
+      const parsedDevices = Math.max(0, Number(requestedDevices) || 0);
+      const parsedAreaKm = Math.max(0, Number(requestedAreaKm) || 0);
+
       const { data: authData, error: authError } = await supabase.auth.signUp({
         email: cleanEmail,
         password,
@@ -88,7 +91,7 @@ export default function FranchiseSignupPage() {
 
       const authUserId = authData.user?.id;
 
-      const { data: createdUser, error: userInsertError } = await supabase
+      const { error: userInsertError } = await supabase
         .from("users")
         .insert({
           ...(authUserId ? { id: authUserId } : {}),
@@ -98,26 +101,15 @@ export default function FranchiseSignupPage() {
           role: "franchise",
           city: city.trim(),
           status: "pending",
-          max_devices: 0,
-          area_radius_km: 0,
+          max_devices: parsedDevices,
+          area_radius_km: parsedAreaKm,
           kyc_verified: false,
-        })
-        .select("id")
-        .single();
+        });
 
       if (userInsertError) {
         setErrorMsg(userInsertError.message || "Failed to save franchise profile.");
         setLoading(false);
         return;
-      }
-
-      if (createdUser?.id) {
-        await supabase.from("approval_requests").insert({
-          user_id: createdUser.id,
-          request_type: "signup_franchise",
-          requested_value: `${requestedDevices} Devices, ${requestedAreaKm} km Area (${city.trim()})`,
-          status: "pending",
-        });
       }
 
       setSuccessMsg(
