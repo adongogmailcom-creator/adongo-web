@@ -699,10 +699,18 @@ export default function AdminDashboardPage() {
       if ((a.status || "pending").toLowerCase() !== "pending") return false;
       const t = (a.request_type || "").toLowerCase();
       if (approvalTab === "franchise") {
-        return t.includes("franchise") || t.includes("signup_franchise");
+        return (
+          t.includes("franchise") ||
+          t.includes("signup_franchise") ||
+          t.includes("franchise_signup")
+        );
       }
       if (approvalTab === "client") {
-        return t.includes("client") || t.includes("signup_client");
+        return (
+          t.includes("client") ||
+          t.includes("signup_client") ||
+          t.includes("client_signup")
+        );
       }
       if (approvalTab === "device") return t.includes("device");
       if (approvalTab === "area") return t.includes("area");
